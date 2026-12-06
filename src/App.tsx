@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Folder, Maximize2, X } from 'lucide-react'
 import { soundEngine } from './audio/soundEngine'
 import { speechEngine } from './audio/speechEngine'
+import { storySoundscape } from './audio/storySoundscape'
 import { BotPortraitPreview } from './components/BotPortraitPreview'
 import { CardVoiceSignal } from './components/CardVoiceSignal'
 import { CustomCursor } from './components/CustomCursor'
@@ -183,6 +184,7 @@ export function App() {
         setStoryInitialScene(storySceneIdx)
         ensureAudioOn()
         soundEngine.restartBgm()
+        storySoundscape.preload(storySceneIdx + 1)
       }
       if (section !== 'messages') {
         speechEngine.stop()
@@ -245,6 +247,7 @@ export function App() {
     ensureAudioOn()
     soundEngine.playPortalOpen()
     speechEngine.preloadClips(['vector-hover', 'lyra-hover', 'vector-intro', 'lyra-intro'])
+    storySoundscape.preload(1)
     setCapsuleOpened(true)
   }, [entered, ensureAudioOn])
 

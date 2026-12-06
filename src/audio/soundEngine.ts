@@ -94,7 +94,13 @@ class SoundEngine {
       })
 
       void audio.play().catch(() => {
-        // Will resume on next user gesture or fall back if missing
+        if (this.ctx?.state === 'suspended') {
+          void this.ctx.resume().then(() => {
+            if (!this.muted && this.bgmEl && this.bgmEl.paused) {
+              void this.bgmEl.play().catch(() => {})
+            }
+          })
+        }
       })
     } else if (this.bgmEl && this.bgmEl.paused) {
       void this.bgmEl.play().catch(() => {})
