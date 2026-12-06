@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="numTwoGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F2F6FC" />
+      <stop offset="55%" stop-color="#D5DFEC" />
+      <stop offset="100%" stop-color="#A6B3C4" />
+    </linearGradient>
+  </defs>
+
+  <!-- Dark rounded tile with subtle charcoal frame -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#131416" stroke="#2F333B" stroke-width="2" />
+
+  <!-- Subtle corner viewfinder brackets -->
+  <g fill="none" stroke="#6E7582" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M10.5 18 V10.5 H18" />
+    <path d="M46 10.5 H53.5 V18" />
+    <path d="M10.5 46 V53.5 H18" />
+    <path d="M46 53.5 H53.5 V46" />
+  </g>
+
+  <!-- Metallic silver-ice italic "2" -->
+  <path
+    d="M16.2 19 H30.4 L28.9 26.6 L26.3 30.8 L19.8 39.8 H27.4 L26.4 45 H12.6 L13.7 39.6 L22.2 29 L23.5 24.2 H15.2 Z"
+    fill="url(#numTwoGrad)"
+  />
+
+  <!-- Crisp white italic "1" -->
+  <path
+    d="M41 19 H46.8 L41.6 45 H35.6 L39.3 26.5 L35.8 28.4 L34.6 24 Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Live signal coral-red dot -->
+  <circle cx="49.2" cy="42" r="3.4" fill="#F43F5E" />
+</svg>
