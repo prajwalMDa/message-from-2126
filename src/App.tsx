@@ -8,7 +8,7 @@ import { CustomCursor } from './components/CustomCursor'
 import { DecodeStage } from './components/DecodeStage'
 import { Footer } from './components/Footer'
 import { Header, type PageSection } from './components/Header'
-import { preloadHologramModel, preloadHologramModels } from './components/HologramHead3D'
+import { preloadHologramModel } from './components/HologramHead3D'
 import { DiscoveriesLongPage } from './components/DiscoveriesLongPage'
 import { MessengerStage } from './components/MessengerStage'
 import { PortalCapsule3D } from './components/PortalCapsule3D'
@@ -245,9 +245,6 @@ export function App() {
     ensureAudioOn()
     soundEngine.playPortalOpen()
     speechEngine.preloadClips(['vector-hover', 'lyra-hover', 'vector-intro', 'lyra-intro'])
-    if (window.innerWidth > 768) {
-      preloadHologramModels()
-    }
     setCapsuleOpened(true)
   }, [entered, ensureAudioOn])
 

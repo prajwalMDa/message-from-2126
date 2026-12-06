@@ -250,10 +250,30 @@ export function StoryStage({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [showEndCredit, lineIdx, totalLines, timingEntry, jumpToNextScene, jumpToPrevScene, onProceedToDecode, scene.lines])
 
+  // Auto-proceed cleanly to Decode after the 6.5s closing title animation completes
+  useEffect(() => {
+    if (!showEndCredit) return
+    const autoProceedId = window.setTimeout(() => {
+      storySoundscape.stop()
+      onProceedToDecode()
+    }, 6500)
+    return () => window.clearTimeout(autoProceedId)
+  }, [showEndCredit, onProceedToDecode])
+
   // Movie-end black screen with rising bold all-caps title before transitioning to Decode
   if (showEndCredit) {
     return (
-      <section id="origin" className="story-cinema-black" aria-live="polite">
+      <section
+        id="origin"
+        className="story-cinema-black"
+        aria-live="polite"
+        onClick={() => {
+          soundEngine.playClick()
+          storySoundscape.stop()
+          onProceedToDecode()
+        }}
+        style={{ cursor: 'pointer' }}
+      >
         <h1 className="story-end-title">A MESSAGE FROM 2126</h1>
       </section>
     )

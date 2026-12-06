@@ -9,7 +9,7 @@ interface StorySceneVisualProps {
   reducedMotion: boolean
 }
 
-const SCENE_IDS = [1, 2, 3, 4, 5, 6, 7, 8] as const
+const SCENE_IDS = [1, 2, 3, 4, 5, 6, 7] as const
 
 interface CameraShot {
   startScale: number

@@ -835,7 +835,8 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
               src={s2.imageSrc}
               alt={s2.title}
               className="disc-parallax-img"
-              loading="lazy"
+              loading="eager"
+              decoding="async"
             />
           </div>
         </div>
@@ -852,7 +853,8 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
               src={s3.imageSrc}
               alt={s3.title}
               className="disc-parallax-img"
-              loading="lazy"
+              loading="eager"
+              decoding="async"
             />
             <div className="disc-optical-sweep" aria-hidden="true" />
             <div className="disc-cinema-overlay">
@@ -886,7 +888,8 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
               src={s4.imageSrc}
               alt={s4.title}
               className="disc-parallax-img"
-              loading="lazy"
+              loading="eager"
+              decoding="async"
             />
           </div>
           <div className="disc-split__text disc-reveal">
@@ -931,7 +934,7 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
           {[s5, s6].map((item, idx) => (
             <article key={item.id} className="disc-horiz-slide">
               <div className="disc-media-frame disc-media-frame--slide">
-                <img src={item.imageSrc} alt={item.title} loading="lazy" />
+                <img src={item.imageSrc} alt={item.title} loading="eager" decoding="async" />
               </div>
               <div className="disc-horiz-slide__copy">
                 <span className="mono disc-tag">
@@ -965,7 +968,8 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
               src={s7.imageSrc}
               alt={s7.title}
               className="disc-parallax-img"
-              loading="lazy"
+              loading="eager"
+              decoding="async"
             />
           </div>
         </div>

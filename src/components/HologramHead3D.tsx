@@ -714,9 +714,9 @@ export function HologramHead3D({
 
     // Built-in photorealistic depth bust fallback (for any bot missing a .glb file)
     const texLoader = new THREE.TextureLoader()
-    const texVector = texLoader.load('/images/vector-bust.jpg')
+    const texVector = texLoader.load('/images/vector-bust.jpg?v=2')
     texVector.colorSpace = THREE.SRGBColorSpace
-    const texLyra = texLoader.load('/images/lyra-bust.jpg')
+    const texLyra = texLoader.load('/images/lyra-bust.jpg?v=2')
     texLyra.colorSpace = THREE.SRGBColorSpace
 
     const uniforms = {
