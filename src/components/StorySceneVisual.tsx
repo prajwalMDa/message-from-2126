@@ -7,6 +7,7 @@ interface StorySceneVisualProps {
   paused: boolean
   glitchLevel: 'none' | 'light' | 'heavy'
   reducedMotion: boolean
+  onSceneVisualReady?: (sceneId: number) => void
 }
 
 const SCENE_IDS = [1, 2, 3, 4, 5, 6, 7] as const
@@ -54,6 +55,7 @@ export function StorySceneVisual({
   paused,
   glitchLevel,
   reducedMotion,
+  onSceneVisualReady,
 }: StorySceneVisualProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [loadedScenes, setLoadedScenes] = useState<Record<number, boolean>>({})
@@ -63,6 +65,8 @@ export function StorySceneVisual({
   const smoothRef = useRef(0)
   const floatRef = useRef(0)
   const frozenRef = useRef<Record<number, number>>({})
+  const readyCbRef = useRef(onSceneVisualReady)
+  readyCbRef.current = onSceneVisualReady
 
   progressRef.current = progress
 
@@ -104,20 +108,56 @@ export function StorySceneVisual({
   }, [sceneId, durationSec, paused, reducedMotion])
 
   useEffect(() => {
-    let alive = true
-    for (const id of SCENE_IDS) {
-      const probe = new Image()
-      probe.onload = () => {
-        if (alive) {
-          setLoadedScenes((prev) => (prev[id] ? prev : { ...prev, [id]: true }))
-        }
-      }
-      probe.src = `/images/story/scene${id}.jpg`
+    if (sceneId > 7) {
+      readyCbRef.current?.(sceneId)
+      return
     }
+    let alive = true
+    const loadSceneImage = (id: number) =>
+      new Promise<void>((resolve) => {
+        if (loadedScenes[id]) {
+          readyCbRef.current?.(id)
+          resolve()
+          return
+        }
+        const probe = new Image()
+        const settle = (ok: boolean) => {
+          if (!alive) {
+            resolve()
+            return
+          }
+          if (ok) {
+            setLoadedScenes((prev) => (prev[id] ? prev : { ...prev, [id]: true }))
+          }
+          readyCbRef.current?.(id)
+          resolve()
+        }
+        probe.onload = () => settle(true)
+        probe.onerror = () => settle(false)
+        probe.src = `/images/story/scene${id}.jpg`
+        if (probe.complete) {
+          settle(probe.naturalWidth > 0)
+        }
+      })
+
+    void loadSceneImage(sceneId).then(() => {
+      if (!alive) return
+      const rest = SCENE_IDS.filter((id) => id !== sceneId && !loadedScenes[id]).sort((a, b) => {
+        const aNext = a > sceneId ? a - sceneId : 100 + a
+        const bNext = b > sceneId ? b - sceneId : 100 + b
+        return aNext - bNext
+      })
+      for (const id of rest) {
+        void loadSceneImage(id)
+      }
+    })
+
     return () => {
       alive = false
     }
-  }, [])
+    // Prioritize current scene image first, then background-preload upcoming scenes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneId])
 
   const hasCurrentPhoto = Boolean(loadedScenes[sceneId])
 

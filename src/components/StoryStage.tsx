@@ -82,31 +82,38 @@ export function StoryStage({
   const [audioSyncActive, setAudioSyncActive] = useState(false)
   const [sceneElapsed, setSceneElapsed] = useState(0)
   const [showEndCredit, setShowEndCredit] = useState(false)
+  const [readySceneIds, setReadySceneIds] = useState<Record<number, boolean>>({ 8: true })
 
   const timerRef = useRef<number>(0)
   const scene = STORY_SCENES[sceneIdx]
+  const visualReady = scene.id > 7 || Boolean(readySceneIds[scene.id])
   const timingEntry = TIMINGS_MAP[String(scene.id)]
   const totalLines = scene.lines.length
   const sceneDurationSec = timingEntry ? Math.max(1, timingEntry.durationSec) : Math.max(1, scene.durationMs / 1000)
   const sceneProgress = Math.min(1, Math.max(0, sceneElapsed / sceneDurationSec))
 
-  // Preload current + next scene studio MP3s for zero-gap transitions
+  const handleSceneVisualReady = useCallback((id: number) => {
+    setReadySceneIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }))
+  }, [])
+
+  // Preload current MP3 immediately; preload next scene MP3 once current visual feed is ready
   useEffect(() => {
     storySoundscape.preload(scene.id)
-    if (scene.id < STORY_SCENES.length) {
+    if (visualReady && scene.id < STORY_SCENES.length) {
       storySoundscape.preload(scene.id + 1)
     }
-  }, [scene.id])
+  }, [scene.id, visualReady])
 
   // Force-lock voice + audio active whenever StoryStage is mounted
   useEffect(() => {
     onEnsureAudio?.()
   }, [onEnsureAudio])
 
-  // Start or stop studio-mastered /audio/story/scene{id}.mp3 synced cleanly with subtitles
+  // Start or stop studio-mastered /audio/story/scene{id}.mp3 only once the scene visual is ready
   useEffect(() => {
-    if (paused || showEndCredit) {
+    if (paused || showEndCredit || !visualReady) {
       if (paused) storySoundscape.pause()
+      else if (!visualReady) storySoundscape.stop()
       setAudioSyncActive(false)
       return () => {
         if (!showEndCredit) storySoundscape.stop()
@@ -152,13 +159,13 @@ export function StoryStage({
     return () => {
       if (!showEndCredit) storySoundscape.stop()
     }
-    // Re-sync only when scene, pause state, or end-credit state changes
+    // Re-sync only when scene, visual readiness, pause state, or end-credit state changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, scene.id, showEndCredit])
+  }, [paused, scene.id, showEndCredit, visualReady])
 
   // Fallback timer cadence when muted audio fallback uses exact storyTimings.json durations
   useEffect(() => {
-    if (paused || audioSyncActive || showEndCredit) return
+    if (paused || audioSyncActive || showEndCredit || !visualReady) return
 
     const span = timingEntry?.lines[lineIdx]
     const msPerLine = span
@@ -290,14 +297,15 @@ export function StoryStage({
         sceneId={scene.id}
         progress={sceneProgress}
         durationSec={sceneDurationSec}
-        paused={paused}
+        paused={paused || !visualReady}
         glitchLevel={scene.glitchLevel}
         reducedMotion={reducedMotion}
+        onSceneVisualReady={handleSceneVisualReady}
       />
 
       <div className="container story-cinema-hud">
         <div className="story-subtitles-stage" aria-live="polite">
-          {scene.lines[lineIdx]?.trim() ? (() => {
+          {visualReady && scene.lines[lineIdx]?.trim() ? (() => {
             const { lead, main, highlights } = splitCaptionParts(
               scene.id,
               lineIdx,

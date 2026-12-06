@@ -44,6 +44,7 @@ export function App() {
   }, [])
 
   const triggerCardHover = (botId: BotId) => {
+    if (divingBot) return
     const switchingBot = hoveredBot !== botId
     setHoveredBot(botId)
     const now = performance.now()

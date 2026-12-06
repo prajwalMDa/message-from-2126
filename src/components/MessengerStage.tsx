@@ -58,12 +58,14 @@ export function MessengerStage({
   )
   const [captionKey, setCaptionKey] = useState(0)
   const [railOpen, setRailOpen] = useState(false)
-  const [hudReady, setHudReady] = useState(bootSignal === 0)
+  const [switchSignal, setSwitchSignal] = useState(0)
+  const projectionSignal = bootSignal > 0 || switchSignal > 0 ? bootSignal * 10000 + switchSignal + 1 : 0
+  const [hudReady, setHudReady] = useState(projectionSignal === 0)
   const [holoLoad, setHoloLoad] = useState<HologramLoadState>({ active: false, pct: null, phase: 'ready' })
   const [showArchiveHint, setShowArchiveHint] = useState(false)
   const [showControlsHint, setShowControlsHint] = useState(false)
   const waveCanvasRef = useRef<HTMLCanvasElement>(null)
-  const skipNextFileSyncRef = useRef(bootSignal > 0)
+  const skipNextFileSyncRef = useRef(projectionSignal > 0)
   const wasIntroSpeakingRef = useRef(false)
   const wasFileSpeakingRef = useRef(false)
   const isFileSpeechRef = useRef(false)
@@ -123,16 +125,15 @@ export function MessengerStage({
   }, [])
 
   useEffect(() => {
-    setHudReady(bootSignal === 0)
-  }, [bootSignal])
+    setHudReady(projectionSignal === 0)
+  }, [projectionSignal])
 
   const hudRevealedForBootRef = useRef(0)
   const handleModelMaterialized = () => {
-    if (bootSignal === 0 || hudRevealedForBootRef.current === bootSignal) return
-    hudRevealedForBootRef.current = bootSignal
+    if (projectionSignal === 0 || hudRevealedForBootRef.current === projectionSignal) return
+    hudRevealedForBootRef.current = projectionSignal
     const ctx = latestCtxRef.current
     const intro = BOTS[ctx.activeBot].introSpeech
-    skipNextFileSyncRef.current = true
     setHudReady(true)
     setCaptionText(intro)
     setCaptionKey((k) => k + 1)
@@ -243,16 +244,17 @@ export function MessengerStage({
     dismissArchiveHint()
     dismissControlsHint()
     isFileSpeechRef.current = false
+    speechEngine.stop()
     const nextBot: BotId = activeBot === 'vector' ? 'lyra' : 'vector'
     onEnsureAudio()
     soundEngine.playClick()
     skipNextFileSyncRef.current = true
+    setHudReady(false)
+    setSwitchSignal((n) => n + 1)
     onSelectBot(nextBot)
     const firstFile = TRANSMISSION_FILES.find((f) => f.botId === nextBot) ?? TRANSMISSION_FILES[0]
     onSelectFile(firstFile)
     setCaptionText(BOTS[nextBot].introSpeech)
-    setCaptionKey((k) => k + 1)
-    speechEngine.speak(nextBot, BOTS[nextBot].introSpeech, `${nextBot}-intro`)
   }
 
   const handleAskFollowUp = (idx: number) => {
@@ -445,7 +447,7 @@ export function MessengerStage({
             speakingEnergyRef={speakingEnergyRef}
             isSpeaking={isSpeaking}
             textActive={false}
-            bootSignal={bootSignal}
+            bootSignal={projectionSignal}
             onMaterialized={handleModelMaterialized}
             onLoadStateChange={setHoloLoad}
           />
