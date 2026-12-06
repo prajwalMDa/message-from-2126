@@ -1,0 +1,44 @@
+:root {
+  /* Core Palette — Temporal Observatory (2026 ↔ 2126) */
+  --bg-void: #06080c;
+  --bg-elevated: #0d121a;
+  --bg-panel: rgba(13, 18, 26, 0.82);
+  --bg-light: #f2f0ea;
+  --bg-light-muted: #e5e2da;
+
+  --ink-light: #f2f0ea;
+  --ink-muted: rgba(242, 240, 234, 0.64);
+  --ink-dark: #141923;
+  --ink-dark-muted: rgba(20, 25, 35, 0.68);
+
+  /* Dual Messenger Signal Accents */
+  --c-cyan: #00f0b5;
+  --c-cyan-glow: rgba(0, 240, 181, 0.28);
+  --c-amber: #ff9f43;
+  --c-amber-glow: rgba(255, 159, 67, 0.28);
+  --c-danger: #ff5c5c;
+
+  --border-dark: rgba(242, 240, 234, 0.14);
+  --border-light: rgba(20, 25, 35, 0.16);
+
+  /* Typography */
+  --font-display: 'Syne', 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Fluid Type Scale */
+  --text-xs: clamp(0.6875rem, 0.64rem + 0.18vw, 0.78rem);
+  --text-sm: clamp(0.78rem, 0.74rem + 0.2vw, 0.875rem);
+  --text-md: clamp(0.92rem, 0.88rem + 0.25vw, 1.05rem);
+  --text-lg: clamp(1.1rem, 1rem + 0.5vw, 1.35rem);
+  --text-xl: clamp(1.5rem, 1.2rem + 1.4vw, 2.35rem);
+  --text-2xl: clamp(2.1rem, 1.5rem + 2.6vw, 3.6rem);
+  --text-hero: clamp(2.75rem, 1.6rem + 5.8vw, 6.75rem);
+
+  /* Spacing & Layout */
+  --gutter: clamp(1rem, 3vw, 2.25rem);
+  --max-width: 1380px;
+  --header-h: 72px;
+  --radius-sm: 4px;
+  --radius-pill: 999px;
+}
