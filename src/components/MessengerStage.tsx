@@ -4,7 +4,7 @@ import { soundEngine } from '../audio/soundEngine'
 import { speechEngine } from '../audio/speechEngine'
 import { BOTS, TRANSMISSION_FILES, type BotId, type TransmissionFile } from '../data/transmissions'
 import { FloatingFolderRail } from './FloatingFolderRail'
-import { HologramHead3D } from './HologramHead3D'
+import { HologramHead3D, type HologramLoadState } from './HologramHead3D'
 import { TextScramble } from './TextScramble'
 
 interface MessengerStageProps {
@@ -59,6 +59,7 @@ export function MessengerStage({
   const [captionKey, setCaptionKey] = useState(0)
   const [railOpen, setRailOpen] = useState(false)
   const [hudReady, setHudReady] = useState(bootSignal === 0)
+  const [holoLoad, setHoloLoad] = useState<HologramLoadState>({ active: false, pct: null, phase: 'ready' })
   const [showArchiveHint, setShowArchiveHint] = useState(false)
   const [showControlsHint, setShowControlsHint] = useState(false)
   const waveCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -122,16 +123,7 @@ export function MessengerStage({
   }, [])
 
   useEffect(() => {
-    if (bootSignal === 0) {
-      setHudReady(true)
-      return
-    }
-    setHudReady(false)
-    // Fallback safeguard if WebGL takes extra time on low-power devices
-    const maxWait = window.setTimeout(() => {
-      handleModelMaterialized()
-    }, 3200)
-    return () => window.clearTimeout(maxWait)
+    setHudReady(bootSignal === 0)
   }, [bootSignal])
 
   const hudRevealedForBootRef = useRef(0)
@@ -455,16 +447,38 @@ export function MessengerStage({
             textActive={false}
             bootSignal={bootSignal}
             onMaterialized={handleModelMaterialized}
+            onLoadStateChange={setHoloLoad}
           />
         </div>
 
-        {!hudReady && (
+        {(!hudReady || holoLoad.active) && (
           <div className="holo-boot-whisper mono" aria-live="polite">
-            <span
-              className="holo-boot-whisper__dot"
-              style={{ backgroundColor: bot.accentHex, boxShadow: `0 0 10px ${bot.accentHex}` }}
-            />
-            <span>ESTABLISHING HOLOGRAPHIC RELAY // {bot.callsign}</span>
+            <div className="holo-boot-whisper__row">
+              <span
+                className="holo-boot-whisper__dot"
+                style={{ backgroundColor: bot.accentHex, boxShadow: `0 0 10px ${bot.accentHex}` }}
+              />
+              <span>
+                {holoLoad.active
+                  ? holoLoad.phase === 'parsing'
+                    ? `CALIBRATING MESH // ${bot.callsign}`
+                    : holoLoad.pct !== null
+                      ? `DOWNLOADING HOLOGRAM // ${bot.callsign} · ${holoLoad.pct}%`
+                      : `DOWNLOADING HOLOGRAM // ${bot.callsign}`
+                  : `ESTABLISHING HOLOGRAPHIC RELAY // ${bot.callsign}`}
+              </span>
+            </div>
+            {holoLoad.active && (
+              <div className="holo-boot-whisper__bar" aria-hidden="true">
+                <div
+                  className={`holo-boot-whisper__fill ${holoLoad.pct === null ? 'is-indeterminate' : ''}`}
+                  style={{
+                    backgroundColor: bot.accentHex,
+                    width: holoLoad.pct !== null ? `${holoLoad.pct}%` : '45%',
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 

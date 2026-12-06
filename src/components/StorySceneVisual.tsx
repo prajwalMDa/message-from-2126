@@ -208,6 +208,12 @@ export function StorySceneVisual({
   return (
     <div className={`story-cinema-visual story-cinema-visual--${glitchLevel}`}>
       {!hasCurrentPhoto && <canvas ref={canvasRef} className="story-cinema-canvas" />}
+      {!hasCurrentPhoto && sceneId <= 7 && (
+        <div className="story-buffer-badge mono" aria-live="polite">
+          <span className="story-buffer-badge__dot" aria-hidden="true" />
+          <span>BUFFERING SCENE 0{sceneId} VISUAL FEED...</span>
+        </div>
+      )}
       {SCENE_IDS.map((id) => {
         if (!loadedScenes[id]) return null
         const active = id === sceneId

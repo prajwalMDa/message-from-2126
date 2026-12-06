@@ -9,22 +9,66 @@ interface PreloaderProps {
 export function Preloader({ onEnter }: PreloaderProps) {
   const [progress, setProgress] = useState(0)
   const [ready, setReady] = useState(false)
+  const [slowNetwork, setSlowNetwork] = useState(false)
   const [exiting, setExiting] = useState(false)
   const [glitchTick, setGlitchTick] = useState(0)
   const glitchCanvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const start = performance.now()
-    const duration = 1850
+    const minDuration = 1850
+    const maxWaitMs = 8000
+    let coreAssetsDone = false
     let raf = 0
 
+    const loadImg = (src: string) =>
+      new Promise<void>((resolve) => {
+        const img = new Image()
+        img.onload = () => resolve()
+        img.onerror = () => resolve()
+        img.src = src
+        if (img.complete) resolve()
+      })
+
+    const fontsReady =
+      typeof document !== 'undefined' && document.fonts?.ready
+        ? document.fonts.ready.catch(() => undefined)
+        : Promise.resolve()
+
+    const coreReadyPromise = Promise.all([
+      fontsReady,
+      loadImg('/images/vector-bust.jpg?v=2'),
+      loadImg('/images/lyra-bust.jpg?v=2'),
+    ])
+
+    const timeoutCap = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, maxWaitMs)
+    })
+
+    void Promise.race([coreReadyPromise, timeoutCap]).then(() => {
+      coreAssetsDone = true
+    })
+
     const step = (now: number) => {
-      const pct = Math.min(Math.round(((now - start) / duration) * 100), 100)
+      const elapsed = now - start
+      const timePct = Math.min((elapsed / minDuration) * 100, 100)
+
+      if (!coreAssetsDone && elapsed > 2600) {
+        setSlowNetwork(true)
+      }
+
+      const pct = coreAssetsDone
+        ? Math.round(timePct)
+        : Math.min(Math.round(timePct * 0.88), 88)
+
       setProgress(pct)
-      if (pct < 100) {
-        raf = requestAnimationFrame(step)
-      } else {
+
+      if (coreAssetsDone && timePct >= 100) {
+        setProgress(100)
+        setSlowNetwork(false)
         setReady(true)
+      } else {
+        raf = requestAnimationFrame(step)
       }
     }
 
@@ -141,8 +185,14 @@ export function Preloader({ onEnter }: PreloaderProps) {
       {/* Mid-Left Subtle Status Text */}
       <div className={`min-preloader__left mono ${burstNow ? 'glitch-text-jitter' : ''}`}>
         <TextScramble
-          text={ready ? 'CARRIER VERIFIED...' : 'ACQUIRING 2126 SIGNATURES...'}
-          triggerKey={ready ? 'ok' : 'wait'}
+          text={
+            ready
+              ? 'CARRIER VERIFIED...'
+              : slowNetwork
+                ? 'SLOW CARRIER // SYNCING CORE ASSETS...'
+                : 'ACQUIRING 2126 SIGNATURES...'
+          }
+          triggerKey={ready ? 'ok' : slowNetwork ? 'slow' : 'wait'}
           durationMs={600}
         />
       </div>

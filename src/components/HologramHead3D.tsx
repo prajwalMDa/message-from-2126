@@ -9,16 +9,70 @@ const GLB_URLS: Record<BotId, string[]> = {
 }
 
 const glbFetchCache = new Map<string, Promise<ArrayBuffer | null>>()
+const glbProgressState = new Map<string, number | null>()
+const glbProgressListeners = new Map<string, Set<(pct: number | null) => void>>()
+
+function notifyGlbProgress(url: string, pct: number | null): void {
+  glbProgressState.set(url, pct)
+  glbProgressListeners.get(url)?.forEach((fn) => fn(pct))
+}
+
+function subscribeGlbProgress(url: string, listener: (pct: number | null) => void): () => void {
+  let set = glbProgressListeners.get(url)
+  if (!set) {
+    set = new Set()
+    glbProgressListeners.set(url, set)
+  }
+  set.add(listener)
+  if (glbProgressState.has(url)) {
+    listener(glbProgressState.get(url) ?? null)
+  }
+  return () => {
+    set?.delete(listener)
+  }
+}
 
 function fetchGlbCached(url: string): Promise<ArrayBuffer | null> {
   const existing = glbFetchCache.get(url)
   if (existing) return existing
+  notifyGlbProgress(url, 0)
   const pending = fetch(url)
     .then(async (res) => {
       const ctype = (res.headers.get('content-type') || '').toLowerCase()
       if (!res.ok || ctype.includes('text/html')) return null
-      const buf = await res.arrayBuffer()
-      return buf.byteLength >= 12 ? buf : null
+
+      const contentLen = Number(res.headers.get('content-length') || '0')
+      const reader = res.body?.getReader()
+      if (!reader) {
+        const buf = await res.arrayBuffer()
+        notifyGlbProgress(url, 100)
+        return buf.byteLength >= 12 ? buf : null
+      }
+
+      const chunks: Uint8Array[] = []
+      let received = 0
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (value) {
+          chunks.push(value)
+          received += value.byteLength
+          if (contentLen > 0) {
+            notifyGlbProgress(url, Math.min(99, Math.round((received / contentLen) * 100)))
+          } else {
+            notifyGlbProgress(url, null)
+          }
+        }
+      }
+
+      const merged = new Uint8Array(received)
+      let offset = 0
+      for (const chunk of chunks) {
+        merged.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      notifyGlbProgress(url, 100)
+      return merged.byteLength >= 12 ? merged.buffer : null
     })
     .catch(() => null)
   glbFetchCache.set(url, pending)
@@ -34,6 +88,12 @@ export function preloadHologramModels(): void {
   void fetchGlbCached(GLB_URLS.lyra[0])
 }
 
+export interface HologramLoadState {
+  active: boolean
+  pct: number | null
+  phase: 'downloading' | 'parsing' | 'ready'
+}
+
 interface HologramHead3DProps {
   botId: BotId
   speakingEnergy: number
@@ -42,6 +102,7 @@ interface HologramHead3DProps {
   textActive?: boolean
   bootSignal?: number
   onMaterialized?: () => void
+  onLoadStateChange?: (state: HologramLoadState) => void
 }
 
 interface LoadedGlbBust {
@@ -646,6 +707,7 @@ export function HologramHead3D({
   textActive = false,
   bootSignal = 0,
   onMaterialized,
+  onLoadStateChange,
 }: HologramHead3DProps) {
   const mountRef = useRef<HTMLDivElement>(null)
   const botRef = useRef<BotId>(botId)
@@ -658,6 +720,8 @@ export function HologramHead3D({
   const wakeBlinkFiredRef = useRef(bootSignal === 0)
   const materializedCbRef = useRef(onMaterialized)
   materializedCbRef.current = onMaterialized
+  const loadStateCbRef = useRef(onLoadStateChange)
+  loadStateCbRef.current = onLoadStateChange
   const materializedNotifiedRef = useRef(bootSignal === 0)
   const ensureBotLoadedRef = useRef<((id: BotId) => void) | null>(null)
   const [contextVersion, setContextVersion] = useState(0)
@@ -861,8 +925,17 @@ export function HologramHead3D({
     }
 
     const tryLoadGlbBust = async (id: BotId, urls: string[]) => {
-      if (glbBusts[id] || glbLoading[id] || disposed) return
+      if (glbBusts[id]) {
+        if (botRef.current === id) {
+          loadStateCbRef.current?.({ active: false, pct: 100, phase: 'ready' })
+        }
+        return
+      }
+      if (glbLoading[id] || disposed) return
       glbLoading[id] = true
+      if (botRef.current === id) {
+        loadStateCbRef.current?.({ active: true, pct: 0, phase: 'downloading' })
+      }
       try {
         if (isCompactDevice) {
           const otherId: BotId = id === 'vector' ? 'lyra' : 'vector'
@@ -873,9 +946,18 @@ export function HologramHead3D({
           }
         }
         for (const url of urls) {
+          const unsubProgress = subscribeGlbProgress(url, (pct) => {
+            if (!disposed && botRef.current === id && !glbBusts[id]) {
+              loadStateCbRef.current?.({ active: true, pct, phase: 'downloading' })
+            }
+          })
           try {
             const cachedBuf = await fetchGlbCached(url)
+            unsubProgress()
             if (!cachedBuf || disposed) continue
+            if (botRef.current === id) {
+              loadStateCbRef.current?.({ active: true, pct: 100, phase: 'parsing' })
+            }
             const buffer = cachedBuf.slice(0)
 
             let parsedOk = false
@@ -982,6 +1064,9 @@ export function HologramHead3D({
                     ...rigInfo,
                   }
                   parsedOk = true
+                  if (botRef.current === id) {
+                    loadStateCbRef.current?.({ active: false, pct: 100, phase: 'ready' })
+                  }
                   resolve()
                 },
                 () => resolve(),
@@ -990,9 +1075,18 @@ export function HologramHead3D({
             if (parsedOk) return
           } catch {
             // Try next fallback URL
+          } finally {
+            unsubProgress()
           }
         }
         glbFailed[id] = true
+        if (botRef.current === id) {
+          loadStateCbRef.current?.({ active: false, pct: 100, phase: 'ready' })
+          if (!materializedNotifiedRef.current) {
+            materializedNotifiedRef.current = true
+            materializedCbRef.current?.()
+          }
+        }
       } finally {
         glbLoading[id] = false
       }

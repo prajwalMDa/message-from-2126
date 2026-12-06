@@ -14,6 +14,47 @@ interface DiscoveriesLongPageProps {
   onAskMessenger?: (botId: BotId) => void
 }
 
+function DiscoveryFrameImg({
+  src,
+  alt,
+  className,
+}: {
+  src: string
+  alt: string
+  className?: string
+}) {
+  const imgRef = useRef<HTMLImageElement>(null)
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    const img = imgRef.current
+    if (img?.complete && img.naturalWidth > 0) {
+      setLoaded(true)
+    }
+  }, [src])
+
+  return (
+    <>
+      {!loaded && (
+        <span className="disc-media-loader mono" aria-hidden="true">
+          <span className="disc-media-loader__dot" />
+          <span>BUFFERING ARCHIVE SCAN...</span>
+        </span>
+      )}
+      <img
+        ref={imgRef}
+        src={src}
+        alt={alt}
+        className={`${className ? `${className} ` : ''}${loaded ? 'is-img-loaded' : 'is-img-loading'}`}
+        loading="eager"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+      />
+    </>
+  )
+}
+
 export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const horizWrapRef = useRef<HTMLElement | null>(null)
@@ -799,11 +840,10 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
           </div>
 
           <div className="disc-media-frame disc-media-frame--wide disc-clip-expand">
-            <img
+            <DiscoveryFrameImg
               src={s1.imageSrc}
               alt={s1.title}
               className="disc-parallax-img"
-              loading="eager"
             />
           </div>
         </div>
@@ -831,12 +871,10 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
             </div>
           </div>
           <div className="disc-media-frame disc-tilt-media">
-            <img
+            <DiscoveryFrameImg
               src={s2.imageSrc}
               alt={s2.title}
               className="disc-parallax-img"
-              loading="eager"
-              decoding="async"
             />
           </div>
         </div>
@@ -849,12 +887,10 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
       >
         <div className="container">
           <div className="disc-media-frame disc-media-frame--cinema">
-            <img
+            <DiscoveryFrameImg
               src={s3.imageSrc}
               alt={s3.title}
               className="disc-parallax-img"
-              loading="eager"
-              decoding="async"
             />
             <div className="disc-optical-sweep" aria-hidden="true" />
             <div className="disc-cinema-overlay">
@@ -884,12 +920,10 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
       <section className="disc-band disc-band--silver">
         <div className="container disc-split disc-split--reverse disc-split--s4">
           <div className="disc-media-frame">
-            <img
+            <DiscoveryFrameImg
               src={s4.imageSrc}
               alt={s4.title}
               className="disc-parallax-img"
-              loading="eager"
-              decoding="async"
             />
           </div>
           <div className="disc-split__text disc-reveal">
@@ -934,7 +968,7 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
           {[s5, s6].map((item, idx) => (
             <article key={item.id} className="disc-horiz-slide">
               <div className="disc-media-frame disc-media-frame--slide">
-                <img src={item.imageSrc} alt={item.title} loading="eager" decoding="async" />
+                <DiscoveryFrameImg src={item.imageSrc} alt={item.title} />
               </div>
               <div className="disc-horiz-slide__copy">
                 <span className="mono disc-tag">
@@ -964,12 +998,10 @@ export function DiscoveriesLongPage(_props: DiscoveriesLongPageProps) {
       <section className="disc-band disc-band--dark">
         <div className="disc-inset-wrap">
           <div className="disc-media-frame disc-media-frame--full disc-inset-shrink">
-            <img
+            <DiscoveryFrameImg
               src={s7.imageSrc}
               alt={s7.title}
               className="disc-parallax-img"
-              loading="eager"
-              decoding="async"
             />
           </div>
         </div>
