@@ -70,6 +70,10 @@ export function StorySceneVisual({
 
   progressRef.current = progress
 
+  const hasCurrentPhoto = Boolean(loadedScenes[sceneId])
+  const isBufferingFeed = !hasCurrentPhoto && sceneId <= 7
+  const effectiveGlitch = isBufferingFeed ? 'heavy' : glitchLevel
+
   // Continuous 60fps camera clock so zoom-in and airborne float glide seamlessly
   useEffect(() => {
     smoothRef.current = progressRef.current
@@ -77,7 +81,7 @@ export function StorySceneVisual({
   }, [sceneId])
 
   useEffect(() => {
-    if (reducedMotion || paused) return
+    if (reducedMotion || paused || isBufferingFeed) return
     let raf = 0
     let last = performance.now()
     const ratePerSec = 1 / Math.max(1, durationSec)
@@ -105,7 +109,7 @@ export function StorySceneVisual({
 
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [sceneId, durationSec, paused, reducedMotion])
+  }, [sceneId, durationSec, paused, reducedMotion, isBufferingFeed])
 
   useEffect(() => {
     if (sceneId > 7) {
@@ -159,8 +163,6 @@ export function StorySceneVisual({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sceneId])
 
-  const hasCurrentPhoto = Boolean(loadedScenes[sceneId])
-
   useEffect(() => {
     if (hasCurrentPhoto) return
     const canvas = canvasRef.current
@@ -178,23 +180,24 @@ export function StorySceneVisual({
 
     let raf = 0
     let lastDraw = 0
-    const frameInterval = glitchLevel === 'heavy' ? 34 : 55
+    const frameInterval = effectiveGlitch === 'heavy' ? 34 : 55
+    const applySceneCutoff = sceneId === 8 && glitchLevel === 'heavy'
 
     const draw = (now: number) => {
       if (now - lastDraw >= frameInterval || reducedMotion) {
         lastDraw = now
         const t = now * 0.001
-        const p = Math.min(1, Math.max(0, progressRef.current))
-        const isHeavy = glitchLevel === 'heavy' && !reducedMotion
+        const p = applySceneCutoff ? Math.min(1, Math.max(0, progressRef.current)) : 0
+        const isHeavy = effectiveGlitch === 'heavy' && !reducedMotion
 
-        // Erratic blackout drops + intense CRT flicker ramping up as signal dies (turns black by ~0.77)
+        // Erratic blackout drops + intense CRT flicker (scene 8 also fades to black at cutoff p >= 0.785)
         const pulseA = Math.sin(t * 21.7) * Math.cos(t * 9.3)
         const pulseB = Math.sin(t * 37.1 + 1.1)
         const dropChance = isHeavy ? 0.16 + p * 0.28 : 0
-        const isBlackout = isHeavy && (p >= 0.785 || pulseA < -0.5 + p * 0.26 || Math.random() < dropChance)
+        const isBlackout = isHeavy && ((applySceneCutoff && p >= 0.785) || pulseA < -0.5 + p * 0.26 || Math.random() < dropChance)
         const isSurge = isHeavy && !isBlackout && (pulseB > 0.68 || Math.random() < 0.16 + p * 0.18)
-        const fadeTail = isHeavy && p > 0.74 ? Math.max(0, 1 - (p - 0.74) / 0.045) : 1
-        const signalGain = p >= 0.785 ? 0 : isBlackout ? 0.03 : (isSurge ? 2.4 : 1.15) * fadeTail
+        const fadeTail = applySceneCutoff && p > 0.74 ? Math.max(0, 1 - (p - 0.74) / 0.045) : 1
+        const signalGain = applySceneCutoff && p >= 0.785 ? 0 : isBlackout ? 0.03 : (isSurge ? 2.4 : 1.15) * fadeTail
 
         const bandCenter = ((t * (isHeavy ? 0.65 : 0.22)) % 1.4) - 0.2
         const tearY = isHeavy ? Math.random() : -1
@@ -215,7 +218,7 @@ export function StorySceneVisual({
 
             const rawGrain = (Math.random() * (isHeavy ? 52 : 26) + rowBoost + rowFlicker) * (0.35 + radial * 0.65)
             const grain = rawGrain * signalGain
-            if (p >= 0.785) {
+            if (applySceneCutoff && p >= 0.785) {
               data[idx] = 0
               data[idx + 1] = 0
               data[idx + 2] = 0
@@ -237,23 +240,17 @@ export function StorySceneVisual({
 
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [hasCurrentPhoto, reducedMotion, paused, glitchLevel])
+  }, [hasCurrentPhoto, reducedMotion, paused, glitchLevel, effectiveGlitch, sceneId])
 
   // Scene 8 progressive signal-collapse blackout so the screen flickers heavily through line 4 and turns completely black at cutoff
   const finalBlackoutOpacity =
-    glitchLevel === 'heavy'
+    sceneId === 8 && glitchLevel === 'heavy'
       ? Math.min(1, Math.max(0, (smoothProgress - 0.745) / 0.04))
       : 0
 
   return (
-    <div className={`story-cinema-visual story-cinema-visual--${glitchLevel}`}>
+    <div className={`story-cinema-visual story-cinema-visual--${effectiveGlitch}`}>
       {!hasCurrentPhoto && <canvas ref={canvasRef} className="story-cinema-canvas" />}
-      {!hasCurrentPhoto && sceneId <= 7 && (
-        <div className="story-buffer-badge mono" aria-live="polite">
-          <span className="story-buffer-badge__dot" aria-hidden="true" />
-          <span>BUFFERING SCENE 0{sceneId} VISUAL FEED...</span>
-        </div>
-      )}
       {SCENE_IDS.map((id) => {
         if (!loadedScenes[id]) return null
         const active = id === sceneId
@@ -286,8 +283,8 @@ export function StorySceneVisual({
         )
       })}
       <div className="story-cinema-vignette" aria-hidden="true" />
-      {glitchLevel !== 'none' && <div className="story-cinema-scanlines" aria-hidden="true" />}
-      {glitchLevel === 'heavy' && (
+      {effectiveGlitch !== 'none' && <div className="story-cinema-scanlines" aria-hidden="true" />}
+      {sceneId === 8 && glitchLevel === 'heavy' && (
         <div
           className="story-cinema-blackout"
           style={{ opacity: finalBlackoutOpacity }}

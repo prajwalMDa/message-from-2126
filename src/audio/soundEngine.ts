@@ -13,6 +13,7 @@ class SoundEngine {
   private synthFallbackActive = false
   private muted = true
   private noiseBuffer: AudioBuffer | null = null
+  private staticBuzzStop: (() => void) | null = null
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
@@ -164,6 +165,9 @@ class SoundEngine {
 
   public setMuted(mute: boolean): void {
     this.muted = mute
+    if (mute) {
+      this.stopStaticBuzz()
+    }
     const ctx = this.ensureContext()
     if (!ctx || !this.masterGain) return
 
@@ -341,7 +345,97 @@ class SoundEngine {
     })
   }
 
+  public startStaticBuzz(): void {
+    if (this.muted || this.staticBuzzStop) return
+    const ctx = this.ensureContext()
+    if (!ctx || !this.sfxGain) return
+    const now = ctx.currentTime
+
+    // 1.5s continuous analog RF white-noise + micro-crackle static loop ("zzzzzz")
+    const len = Math.floor(ctx.sampleRate * 1.5)
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const ch = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) {
+      const impulse = Math.random() < 0.007 ? (Math.random() * 2 - 1) * 1.45 : (Math.random() * 2 - 1) * 0.6
+      ch[i] = Math.max(-1, Math.min(1, impulse))
+    }
+
+    const noiseSrc = ctx.createBufferSource()
+    noiseSrc.buffer = buf
+    noiseSrc.loop = true
+
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.setValueAtTime(220, now)
+
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(1950, now)
+    bp.Q.setValueAtTime(0.65, now)
+
+    const noiseGain = ctx.createGain()
+    noiseGain.gain.setValueAtTime(0.14, now)
+
+    // Subtle 58Hz electrical RF mains buzz blended with static hiss
+    const buzzOsc = ctx.createOscillator()
+    buzzOsc.type = 'sawtooth'
+    buzzOsc.frequency.setValueAtTime(58, now)
+
+    const buzzBp = ctx.createBiquadFilter()
+    buzzBp.type = 'bandpass'
+    buzzBp.frequency.setValueAtTime(240, now)
+    buzzBp.Q.setValueAtTime(1.3, now)
+
+    const buzzGain = ctx.createGain()
+    buzzGain.gain.setValueAtTime(0.05, now)
+
+    const masterBuzz = ctx.createGain()
+    masterBuzz.gain.setValueAtTime(0.001, now)
+    masterBuzz.gain.linearRampToValueAtTime(1, now + 0.06)
+
+    noiseSrc.connect(hp)
+    hp.connect(bp)
+    bp.connect(noiseGain)
+    noiseGain.connect(masterBuzz)
+
+    buzzOsc.connect(buzzBp)
+    buzzBp.connect(buzzGain)
+    buzzGain.connect(masterBuzz)
+
+    masterBuzz.connect(this.sfxGain)
+    noiseSrc.start(now)
+    buzzOsc.start(now)
+
+    let stopped = false
+    this.staticBuzzStop = () => {
+      if (stopped) return
+      stopped = true
+      const t = ctx.currentTime
+      masterBuzz.gain.cancelScheduledValues(t)
+      masterBuzz.gain.setValueAtTime(masterBuzz.gain.value, t)
+      masterBuzz.gain.exponentialRampToValueAtTime(0.0001, t + 0.045)
+      window.setTimeout(() => {
+        try {
+          noiseSrc.stop()
+          buzzOsc.stop()
+          noiseSrc.disconnect()
+          buzzOsc.disconnect()
+          masterBuzz.disconnect()
+        } catch {
+          // Ignore already-stopped nodes
+        }
+      }, 65)
+    }
+  }
+
+  public stopStaticBuzz(): void {
+    if (!this.staticBuzzStop) return
+    this.staticBuzzStop()
+    this.staticBuzzStop = null
+  }
+
   public dispose(): void {
+    this.stopStaticBuzz()
     if (this.bgmEl) {
       this.bgmEl.pause()
       this.bgmEl = null

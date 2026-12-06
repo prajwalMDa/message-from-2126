@@ -109,6 +109,19 @@ export function StoryStage({
     onEnsureAudio?.()
   }, [onEnsureAudio])
 
+  // Play continuous "no signal" static buzz (zzzzzz) only while buffering an unloaded scene visual
+  useEffect(() => {
+    if (!visualReady && !paused && !showEndCredit) {
+      onEnsureAudio?.()
+      soundEngine.startStaticBuzz()
+    } else {
+      soundEngine.stopStaticBuzz()
+    }
+    return () => {
+      soundEngine.stopStaticBuzz()
+    }
+  }, [visualReady, paused, showEndCredit, onEnsureAudio])
+
   // Start or stop studio-mastered /audio/story/scene{id}.mp3 only once the scene visual is ready
   useEffect(() => {
     if (paused || showEndCredit || !visualReady) {
@@ -287,17 +300,18 @@ export function StoryStage({
   }
 
   const isCutoffLine = scene.id === 8 && lineIdx === 4
+  const stageGlitch = !visualReady ? 'heavy' : scene.glitchLevel
 
   return (
     <section
       id="origin"
-      className={`story-cinema-stage story-cinema-stage--${scene.glitchLevel} ${isCutoffLine ? 'story-cinema-stage--cutoff' : ''}`}
+      className={`story-cinema-stage story-cinema-stage--${stageGlitch} ${isCutoffLine ? 'story-cinema-stage--cutoff' : ''}`}
     >
       <StorySceneVisual
         sceneId={scene.id}
         progress={sceneProgress}
         durationSec={sceneDurationSec}
-        paused={paused || !visualReady}
+        paused={paused}
         glitchLevel={scene.glitchLevel}
         reducedMotion={reducedMotion}
         onSceneVisualReady={handleSceneVisualReady}
